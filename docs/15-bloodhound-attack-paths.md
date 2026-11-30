@@ -24,20 +24,53 @@ Työ meni kahdessa osassa: ensin **keruu** (SharpHound), sitten **analyysi** (Bl
 ## 1. Miksi keruu tehtiin CLIENT01:ltä eikä Kalilta?
 
 Yritin ensin kerätä datan suoraan Kalilta (bloodhound-python ja NetExecin oma BloodHound-moduuli).
-Molemmat kaatuivat samaan seinään: DC01:llä on **LDAP signing pakotettu** eikä sillä ole
-**LDAPS-sertifikaattia** (`channel binding: No TLS cert`). Linux-kerääjät yrittävät silloin ottaa
-salatun LDAPS-yhteyden porttiin 636, joka DC:llä katkeaa kättelyssä:
+Molemmat kaatuivat samaan seinään. Avaan sen tässä palasina, koska syy oli opettavainen.
+
+**Miten dataa ylipäätään kerätään?** Kerääjä kysyy domain controllerilta kaikki käyttäjät, ryhmät
+ja suhteet kyselykielellä nimeltä **LDAP**. Ajattele sitä AD:n "puhelinluettelon hakukielenä" –
+sama asia, jolla listasin ryhmät jo edellisessä vaiheessa (`nxc ldap --groups`). LDAP kulkee
+porteissa 389 ja 636, jotka näkyivät myös nmap-skannauksessa.
+
+**Miksi se ei onnistunut?** DC01:llä on päällä **LDAP signing pakotettuna**. Se tarkoittaa, että
+jokainen LDAP-viesti pitää *sinetöidä*: vastaanottaja voi varmistaa, että viesti tuli oikealta
+lähettäjältä eikä sitä ole peukaloitu matkalla. Ilman sinettiä DC kieltäytyy vastaamasta. Tämä on
+turvaominaisuus, eli *hyvä* asia.
+
+Sinetin voi saada kuntoon kahdella tavalla, ja juuri tähän ero kiteytyy:
+
+- **LDAPS (portti 636):** koko yhteys vedetään TLS-salauksen sisään, kuten `https`-sivuilla. Tämä
+  vaatii, että DC:llä on **varmenne** (sähköinen "henkilötodistus", jonka myöntää AD Certificate
+  Services). Tässä labrassa sitä palvelua ei ole asennettu, joten varmennetta ei ole – siksi virheen
+  yhteydessä näkyi `channel binding: No TLS cert`.
+- **Sealing (portti 389):** Windows osaa sinetöidä viestit ilman erillistä varmennetta,
+  sisäänrakennetulla Kerberos/NTLM-koneistolla.
+
+Linux-kerääjät on ohjelmoitu niin, että heti kun signing on pakotettu, ne yrittävät vain
+LDAPS-tietä (636). Koska varmennetta ei ollut, yhteys katkesi heti kättelyssä:
 
 ```
 BloodHound collection failed: LDAPSocketOpenError - socket ssl wrapping error: Connection reset by peer
 ```
 
-Tämä ei ole vika vaan **kovennus**: salaamaton LDAP ei kelpaa, ja LDAPS vaatisi erillisen
-varmenteen (AD Certificate Services), jota tässä labrassa ei ole. Kierto on se, jota myös oikeat
-testaajat käyttävät: **ajetaan SharpHound suoraan domainiin liitetyltä Windows-koneelta**
-(CLIENT01), jolloin Windows hoitaa signing-sinetöinnin natiivisti eikä LDAPS:ia tarvita lainkaan.
-Kirjauduin CLIENT01:lle `JUHALAB\Administrator`-tunnuksella (admin-oikeudet tarvittiin seuraavassa
-kohdassa Defenderin takia).
+**Miten tämän tein labrassa.** SharpHound on tarkoitettu ajettavaksi domainiin liitetyltä
+Windows-koneelta, ja se pyörii jo tavallisen domain-käyttäjän oikeuksilla – Windows hoitaa
+sinetöinnin sealingilla portissa 389 automaattisesti, joten LDAPS-varmennetta ei tarvita. Koska en
+jaksanut taistella Linux-kerääjien ja LDAP signingin kanssa loputtomiin ja **CLIENT01 on oma
+koneeni**, oikaisin: kirjauduin siihen suoraan `JUHALAB\Administrator`-tunnuksella ja ajoin
+SharpHoundin sieltä saadakseni datan analysoitavaksi.
+
+Rehellisyyden nimissä kannattaa huomata, ettei tämä ole se, miten oikea hyökkääjä pääsisi datan
+luokse. Hän ei voi vain kävellä työasemalle, kirjautua adminina ja sammuttaa virustorjuntaa – hänen
+pitäisi ensin *murtaa* jokin domain-kone, ajaa SharpHound varastamansa tavallisen käyttäjän
+oikeuksilla ja *kiertää* Defender (ks. seuraava kohta). Yksityiskohta kertoo paljon: admin-oikeudet
+eivät olleet SharpHoundia varten lainkaan – se olisi pyörinyt peruskäyttäjälläkin – vaan ainoastaan
+Defenderin kytkemistä varten. Juuri se epärealistinen osa (admin + suoja pois) oli puhdas
+labra-oikotie. Otin sen tietoisesti, koska tässä dokumentissa kiinnostava osa on **hyökkäyspolkujen
+analyysi**, ei se miten zip-tiedosto syntyi.
+
+Lyhyesti: **DC vaatii sinetöidyn LDAP-yhteyden, enkä saanut Linux-kerääjiä läpi (ne osasivat vain
+varmennetta vaativan LDAPS:n, jota labrassa ei ollut). Oikaisin ja keräsin datan omalta
+Windows-clientiltäni SharpHoundilla – kätevää labrassa, mutta ei realistinen hyökkääjän reitti.**
 
 ## 2. Defender esti SharpHoundin – ja se oli hyvä merkki
 
@@ -49,11 +82,23 @@ Unhandled Exception: System.BadImageFormatException: ... the file contains a vir
 unwanted software. (Exception from HRESULT: 0x800700E1)
 ```
 
-Syy on opettavainen: SharpHound lataa osan koodistaan **pakattuna suoraan muistiin**, ja Defenderin
-**muistinaikainen skannaus (AMSI)** nappasi sen. Kansiopoikkeus kattaa vain levyllä olevat tiedostot,
-ei muistissa ajettavaa koodia. Jotta pääsin labrassa eteenpäin, kytkin reaaliaikaisen suojan
-hetkeksi pois (ensin Tamper Protection, sitten Real-time protection) – ja **laitoin ne takaisin
-päälle heti keruun jälkeen**.
+Syyn ymmärtää, kun tajuaa että Defenderillä on **kaksi eri vahtia**:
+
+- **Levyvartija** skannaa tiedostot, jotka tallennetaan tai avataan levyltä. Tämä on se tavallinen
+  virustorjunta.
+- **Muistivartija (AMSI)** katsoo sen sijaan, mitä koodia **ajetaan juuri nyt koneen muistissa** –
+  ei siis tiedostoa levyllä, vaan sitä mitä ohjelma tekee käynnistyttyään. (AMSI = Antimalware Scan
+  Interface, Microsoftin rajapinta ajonaikaiseen tarkistukseen.)
+
+Kansiopoikkeus (`Add-MpPreference -ExclusionPath C:\Tools`) puhuu **vain levyvartijalle**: "älä
+skannaa tämän kansion tiedostoja". Mutta SharpHound ei pidä kaikkea koodiaan tavallisena tiedostona
+levyllä – osa siitä on pakattu .exe:n sisään ja **puretaan suoraan muistiin** vasta ajon aikana. Kun
+tämä koodi avautui muistissa, **muistivartija (AMSI)** näki sen, tunnisti työkalun ja tappoi ajon.
+Levypoikkeus ei auttanut, koska se koski vain levyä, ei muistia.
+
+Jotta pääsin labrassa eteenpäin, kytkin reaaliaikaisen suojan (johon muistivartija kuuluu) hetkeksi
+pois (ensin Tamper Protection, sitten Real-time protection) – ja **laitoin ne takaisin päälle heti
+keruun jälkeen**.
 
 **Opetus puolustajalle:** Defender tuotti tässä oikeaa suojaa. Pelkkä kansiopoikkeus ei riittänyt
 hyökkääjälle, koska muistiskannaus tunnisti työkalun silti. Oikeassa hyökkäyksessä tämä tarkoittaa,
@@ -135,23 +180,47 @@ on kirjautuneena:
 
 ![Administratorin sessiot](../screenshots/73-bloodhound-admin-sessions.png)
 
-Domain Admin on kirjautuneena **sekä DC01:lle että CLIENT01:lle** (`HasSession`-reunat). Työaseman
-(CLIENT01) sessio on riski, ja tässä on miksi:
+Domain Admin on kirjautuneena **sekä DC01:lle että CLIENT01:lle** (`HasSession`-reunat). "Sessio"
+tarkoittaa, että tili on sillä hetkellä kirjautuneena koneelle – ja tässä on se, mikä tekee
+työaseman (CLIENT01) sessiosta vaarallisen:
 
-1. Hyökkääjällä on euotilan creds – tavallinen käyttäjä, ei suoraa reittiä adminiksi (näimme: ei polkua)
-2. BloodHound paljastaa, että **Domain Admin on kirjautuneena työasemalle**
-3. Jos hyökkääjä saa paikallisen adminin CLIENT01:llä (jonkin toisen heikkouden kautta), hän voi
-   lukea koneen muistista (LSASS) siellä olevan Administratorin tunnukset tai Kerberos-tiketin
-4. → varastettu Domain Admin → **koko domain on menetetty**
+- Kun käyttäjä kirjautuu Windowsiin, kone pitää hänen tunnuksiaan **muistissa** koko istunnon ajan,
+  jottei salasanaa tarvitse näppäillä joka välissä. Niitä säilyttää yksi prosessi nimeltä **LSASS**
+  – koneen "tunnusten säilö" ajon aikana.
+- Jos hyökkääjä saa **paikalliset admin-oikeudet** koneeseen, hän voi lukea LSASS:n muistin (tähän
+  on valmiit työkalut, kuuluisin on Mimikatz) ja poimia sieltä sillä hetkellä kirjautuneina olevien
+  käyttäjien salasanatiivisteet ja **Kerberos-tiketit**. Kerberos-tiketti on kuin festariranneke:
+  todiste jo tehdystä tunnistautumisesta, jolla pääsee palveluihin ilman salasanaa. Varastetulla
+  tiketillä hyökkääjä voi **esiintyä sinä** tietämättä salasanaasi lainkaan.
 
-Juuri tällaisia epäsuoria oikoteitä BloodHound on tehty löytämään. Luin tämän heikkouden itse
-asiassa itse, kun kirjauduin Administratorina CLIENT01:lle ajaakseni SharpHoundin – mikä on
-realistinen esimerkki siitä, miten Domain Admin -sessio päätyy työasemalle oikeassakin ympäristössä.
+Ketju kokonaisuudessaan:
 
-**Korjaus (tieraus, Tier 0):** Domain Admin -tilejä ei saa koskaan käyttää työasemilla tai
-tavallisilla palvelimilla. Niillä kirjaudutaan vain domain controllereille / Tier 0 -järjestelmiin,
-ideaalisti erillisiltä hallintakoneilta (PAW = Privileged Access Workstation). Päivittäiseen
-työhön käytetään erillistä, oikeuksiltaan rajattua tiliä.
+1. Hyökkääjällä on euotilan tunnus – tavallinen käyttäjä, **ei suoraa reittiä adminiksi** (näimme:
+   path not found).
+2. BloodHound paljastaa, että **Domain Admin on kirjautuneena työasemalle** – eli DA:n tunnus on
+   juuri nyt CLIENT01:n LSASS-muistissa.
+3. Jos hyökkääjä saa paikallisen adminin tuohon **yhteen** työasemaan (jonkin toisen heikkouden
+   kautta), hän lukee LSASS:n…
+4. …ja poimii sieltä **Domain Adminin** tunnuksen. DA = koko domainin pääkäyttäjä → **koko domain on
+   menetetty.**
+
+Ydin: tavallisen työaseman murron **ei pitäisi koskaan** johtaa koko domainin menetykseen. Se johtaa
+siihen vain siksi, että arvokas tili (DA) oli kirjautuneena halpaan koneeseen ja jätti tunnuksensa
+sen muistiin. Juuri tällaisia epäsuoria oikoteitä BloodHound on tehty löytämään.
+
+Rehellinen lisähuomio: tämä DA-sessio CLIENT01:llä syntyi siksi, että kirjauduin itse Administratorina
+työasemalle ajaakseni SharpHoundin (sama labra-oikotie kuin kohdassa 1). Se on silti osuva esimerkki
+siitä, miten DA-sessio päätyy työasemalle oikeassakin ympäristössä: arki ajaa ihmiset kirjautumaan
+admin-tunnuksella vääriin paikkoihin.
+
+**Korjaus – tieraus (Tier 0).** Ideana on jakaa koneet ja tilit tasoihin arvon mukaan: Tier 0 =
+domain controllerit ja Domain Admin -tilit (kruununjalokivet), Tier 2 = tavalliset työasemat (helpoin
+murtaa). Arvokasta tiliä ei päästetä laskeutumaan halvalle koneelle: **Domain Admin -tilejä
+käytetään vain domain controllereilla, ei koskaan työasemilla.** Näin yhden työaseman murto ei enää
+vuoda DA:n tunnuksia. Kun DA-oikeuksia on pakko käyttää, se tehdään erilliseltä, vain hallintaan
+varatulta koneelta (PAW = Privileged Access Workstation), jolla ei lueta sähköpostia eikä selata
+nettiä. Käytännössä ylläpitäjällä on kaksi tiliä: rajattu arkitili ja erillinen DA-tili pelkkään
+hallintaan.
 
 ## Mitä tämä tarkoittaa puolustajalle
 
