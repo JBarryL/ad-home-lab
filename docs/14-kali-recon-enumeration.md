@@ -73,9 +73,21 @@ nxc smb 10.0.2.10 -u '' -p '' --users
 
 ![Null session DC01](../screenshots/65-nxc-null-session.png)
 
-Yhteys syntyi (`Null Auth: True`), mutta **käyttäjälistaa ei tullut**. Server 2025 estää anonyymin
-luetteloinnin oletuksena – hyvä niin. Samalla näkyy, että **SMB signing on päällä** ja vanha,
-haavoittuva **SMBv1 on pois käytöstä**. Tämä on juuri sitä kovennusta, jota DC:ltä odottaa.
+Yhteys syntyi (`Null Auth: True`), mutta **käyttäjälistaa ei tullut**. `Null Auth: True` tarkoittaa
+vain, että SMB-palvelu vastasi anonyymiin yhteyteen – ei että sieltä olisi saanut mitään irti.
+Vanhoissa Windowseissa (2000/XP-aika) anonyymi yhteys luovutti oletuksena koko käyttäjä- ja
+ryhmälistan, koska Windows käytti sitä itse koneiden väliseen viestintään. Server 2025 estää
+anonyymin luetteloinnin oletuksena – hyvä niin.
+
+Tuloste paljastaa sivutuotteena myös kaksi SMB-kovennusta:
+
+- **SMBv1 pois käytöstä** (`SMBv1: False`). SMBv1 on protokollan 1990-luvun versio, jossa on vakavia
+  haavoittuvuuksia – mm. EternalBlue, jota WannaCry- ja NotPetya-kiristyshaitat käyttivät 2017
+  levitäkseen itsestään koneelta koneelle. Kuuluu olla pois.
+- **SMB signing päällä** (`signing: True`). Jokainen SMB-viesti sinetöidään digitaalisesti, mikä
+  estää NTLM relay- ja man-in-the-middle -hyökkäykset: hyökkääjä ei voi välittää kaapattua
+  tunnistautumista eteenpäin ilman sinettiä. Sama turvaperiaate kuin LDAP signingissä
+  [vaiheessa 15](15-bloodhound-attack-paths.md), eri protokolla.
 
 ## 3. Password spray
 
@@ -130,8 +142,11 @@ Koko domainin käyttäjälista tuli näkyviin. Pari kiinnostavaa kohtaa:
 - **Kuvauskenttä vuotaa tietoa.** jlaine, theikkinen ja vkoskinen näyttävät kuvauksen
   *"Disabled 18.11.2026 - left company"*, jonka kirjoitin itse offboardingissa. Nyt **kuka tahansa**
   domain-käyttäjä näkee sen. Kuvauskenttään ei pidä laittaa arkaluontoista tietoa.
-- **krbtgt** näkyy listassa. Se on Kerberoksen avaintili; jos sen tiiviste joskus vuotaa, syntyy
-  ns. Golden Ticket. (En tee sitä tässä, mutta tili kannattaa tunnistaa.)
+- **krbtgt** näkyy listassa. Se on Kerberoksen avaintili, jonka salaisella avaimella DC sinetöi
+  kaikki Kerberos-pääliput (TGT:t). Jos hyökkääjä saa krbtgt:n hashin, hän voi väärentää niitä itse –
+  **Golden Ticket**, jolla voi esiintyä kenenä tahansa, myös Domain Adminina. Se vaatii jo valmiin
+  DC-tason kompromissin, joten kyse on *persistenssistä*, ei sisäänpääsystä. En tee sitä tässä,
+  mutta tili on tärkeä tunnistaa.
 - **BadPW-sarake** paljastaa oman spray-yritykseni: useimmilla lukee 1 (yksi väärä yritys).
 
 ### Jaetut kansiot
