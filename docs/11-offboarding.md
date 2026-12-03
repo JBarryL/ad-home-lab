@@ -9,7 +9,8 @@ Työntekijä lähtee firmasta, ja hänen tilinsä suljetaan hallitusti. Bulk-skr
 Offboardingissa tilille tehdään neljä asiaa:
 
 1. **Disable**: tilillä ei voi enää kirjautua.
-2. **Kuvaus**: tilistä näkee, miksi ja milloin se suljettiin.
+2. **Kuvaus**: tilistä näkee, miksi ja milloin se suljettiin. *(Muutettu myöhemmin: kuvauskentän
+   näkee jokainen domain-käyttäjä, joten skripti nykyään tyhjentää sen, ks. [16](16-hardening.md).)*
 3. **Ryhmistä poisto**: tilillä ei ole enää oikeuksia mihinkään.
 4. **Siirto** omaan OU:hun `Disabled Users`.
 

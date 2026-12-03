@@ -230,7 +230,7 @@ hallintaan.
 | Defender nappasi SharpHoundin **muistista** (AMSI), vaikka kansio oli poikkeuksena | Reaaliaikainen suoja tuo oikeaa arvoa – valmiit työkalut eivät mene läpi sellaisenaan |
 | Vain yksi Domain Admin (Administrator), merkitty Tier Zeroksi | Admin-tilejä mahdollisimman vähän |
 | euotilalla **ei polkua** Domain Adminiin | Least privilege ja siistit delegaatiot; oikeudet ryhmien kautta |
-| Domain Admin kirjautuneena **työasemalle** (CLIENT01) | **Korjattava:** Tier 0 -tilit vain DC:ille / PAW:lle, ei työasemille |
+| Domain Admin kirjautuneena **työasemalle** (CLIENT01) | **Korjattu ([16](16-hardening.md)):** erillinen admin-tili työasemille, DA:n kirjautuminen työasemille estetty GPO:lla |
 
 ## Mitä opin
 

@@ -4,7 +4,9 @@
 > domain-joined Windows 11 client. I set up the domain, DNS, OU structure, security groups, Group
 > Policies, a permission-controlled file share with a GPO drive map, user onboarding and offboarding
 > with PowerShell scripts, and AD Recycle Bin. I also tested the lab from an attacker's perspective
-> with Kali Linux (recon, password spraying, NetExec) and mapped attack paths with BloodHound/SharpHound.
+> with Kali Linux (recon, password spraying, NetExec), mapped attack paths with BloodHound/SharpHound,
+> and fixed the findings (admin tiering: separate workstation admin account, Domain Admins denied on
+> workstations via GPO; sensitive data removed from AD description fields).
 > Every step is documented (in Finnish) with screenshots, including the problems I ran into and how I
 > solved them.
 
@@ -27,6 +29,8 @@ ylläpidossa tehdään oikeasti:
   autentikoitu enumerointi (NetExec) – ja kovennusten testaaminen hyökkääjän päästä
 - **Hyökkäyspolut (BloodHound + SharpHound)**: AD:n suhteiden mallinnus graafina ja hyökkäyspolkujen
   etsintä footholdista. Löydös: Domain Admin kirjautuneena työasemalle (credential-theft-riski)
+- **Kovennus löydösten pohjalta**: tieraus (erillinen työaseman admin-tili, Domain Adminsin
+  kirjautuminen työasemille estetty GPO:lla) ja offboarding-tietojen siivous kuvauskentistä
 - **Vianetsintä**: mm. virtualisointiongelmat, DC:n kellon jättämä ja skriptien virhetilanteet.
   Kaikki on kirjattu [troubleshooting.md](docs/troubleshooting.md)-tiedostoon.
 
@@ -49,8 +53,9 @@ DC01 on domainin DNS-palvelin, ja muut kyselyt välitetään forwardereille (Qua
 ```
 juhalab.internal
 └── JuhaLab
-    ├── Computers
-    ├── Groups           GRP-IT, GRP-Management
+    ├── Admin Accounts   adm-euotila (työasemien admin)
+    ├── Computers        CLIENT01
+    ├── Groups           GRP-IT, GRP-Management, GRP-Workstation-Admins
     ├── Users
     │   ├── HR           4 käyttäjää (luotu skriptillä)
     │   ├── IT           euotila (GRP-IT)
@@ -64,13 +69,15 @@ juhalab.internal
 | GPO-Domain-PasswordPolicy | domain | Salasana vähintään 12 merkkiä, lukitus 5 väärän yrityksen jälkeen |
 | GPO-User-Wallpaper | JuhaLab\Users | Yhteinen taustakuva |
 | GPO-User-DriveMap-IT | JuhaLab\Users | Verkkoasema I: vain GRP-IT:lle (Item-level targeting) |
+| GPO-Computer-WorkstationAdmins | JuhaLab\Computers | GRP-Workstation-Admins työasemien paikallisiksi admineiksi |
+| GPO-Computer-DenyTier0Logon | JuhaLab\Computers | Domain/Enterprise Admins ei saa kirjautua työasemille |
 
 ## Skriptit
 
 | Skripti | Mitä tekee |
 |---|---|
 | [New-BulkUsers.ps1](scripts/New-BulkUsers.ps1) | Luo käyttäjät [CSV:stä](scripts/users.csv) oikeisiin OU:ihin. Ohittaa jo olemassa olevat, joten sen voi ajaa uudelleen, kun CSV:hen tulee uusia rivejä. |
-| [Disable-LeaverAccount.ps1](scripts/Disable-LeaverAccount.ps1) | Offboarding yhdellä komennolla: disable, kuvaus, poisto kaikista ryhmistä ja siirto Disabled Users -OU:hun. |
+| [Disable-LeaverAccount.ps1](scripts/Disable-LeaverAccount.ps1) | Offboarding yhdellä komennolla: disable, kuvauksen tyhjennys, poisto kaikista ryhmistä ja siirto Disabled Users -OU:hun. |
 
 ## Dokumentaatio
 
@@ -89,13 +96,13 @@ juhalab.internal
 13. [Bulk-skriptin parannus: uudelleenajo ja virhetilanteet](docs/13-bulk-script-improvements.md)
 14. [Hyökkääjän näkökulma: recon ja enumerointi Kalilta](docs/14-kali-recon-enumeration.md)
 15. [Hyökkäyspolut BloodHoundilla](docs/15-bloodhound-attack-paths.md)
+16. [Kovennus: löydösten korjaus](docs/16-hardening.md)
 
 Ongelmat ja niiden ratkaisut: [troubleshooting.md](docs/troubleshooting.md)
 
 ## Seuraavaksi
 
-BloodHound-löydösten pohjalta kovennusten viimeistely: Tier 0 -tilit pois työasemilta (tieraus) ja
-arkaluontoiset tiedot pois AD:n kuvauskentistä.
+AD-kokonaisuus on valmis. Seuraava labra on vielä päättämättä.
 
 ## Kansiot
 

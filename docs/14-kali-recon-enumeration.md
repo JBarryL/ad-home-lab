@@ -197,7 +197,7 @@ asian:
 | Disabloitu tunnus ei kelpaa | Offboarding: disable + siirto Disabled Users -OU:hun ([11](11-offboarding.md)) |
 | Spray ei lukitse tilejä väärin, mutta heikko salasana osui | Lukitus + salasanapolitiikka ([07](07-gpo.md)); **salasanojen pitää olla vahvoja ja uniikkeja** |
 | Peruskäyttäjä ei päässyt ADMIN$/C$:ään | Oikeudet ryhmien kautta, ei ylimääräisiä admineja |
-| Kuvauskenttä vuoti offboarding-tiedon | **Korjattava:** arkaluontoinen teksti pois description-kentästä |
+| Kuvauskenttä vuoti offboarding-tiedon | **Korjattu ([16](16-hardening.md)):** kuvaukset tyhjennetty, offboarding-skripti ei enää kirjoita niitä |
 
 ## Mitä opin
 
