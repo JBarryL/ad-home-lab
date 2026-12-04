@@ -130,7 +130,7 @@ UTF-8-tunnistetta (BOM), ja Notepad tallentaa oletuksena ilman sitä. Skripti to
 Korjasin asian kirjoittamalla skriptin englanniksi. Toinen vaihtoehto olisi ollut tallentaa
 tiedosto muodossa **UTF-8 with BOM**.
 
-## Mitä opin
+## Nyt tiedän paremmin
 
 - Offboarding = disable → kuvaus → ryhmät pois → siirto. Disable ensin, koska se katkaisee pääsyn.
 - Disable on turvallisempi kuin poisto, koska tilin saa takaisin.

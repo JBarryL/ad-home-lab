@@ -15,8 +15,8 @@ Kaikki tehdään omassa suljetussa labraverkossa omia koneita vastaan.
 - **BloodHound CE** – työkalu, joka kerää Active Directorysta kaikki suhteet (käyttäjät, ryhmät,
   oikeudet, sessiot) ja piirtää niistä **graafin**. Sen avulla löytää *hyökkäyspolkuja*: esim. että
   jollakin tavallisella käyttäjällä on mutkan kautta reitti Domain Adminiin. Tämä on sama työkalu,
-  jota oikeat pentesterit ja red teamit käyttävät. ("CE" = Community Edition, nykyinen ylläpidetty versio.)
-- **SharpHound** – BloodHoundin **datankerääjä**. C#-ohjelma, joka kysyy AD:lta tiedot ja paketoi ne
+  jota oikeat pentesterit käyttävät. 
+- **SharpHound** – BloodHoundin **datankerääjä**. Ohjelma, joka kysyy AD:lta tiedot ja paketoi ne
   zip-tiedostoksi, jonka BloodHound osaa lukea.
 
 Työ meni kahdessa osassa: ensin **keruu** (SharpHound), sitten **analyysi** (BloodHound).
@@ -24,17 +24,16 @@ Työ meni kahdessa osassa: ensin **keruu** (SharpHound), sitten **analyysi** (Bl
 ## 1. Miksi keruu tehtiin CLIENT01:ltä eikä Kalilta?
 
 Yritin ensin kerätä datan suoraan Kalilta (bloodhound-python ja NetExecin oma BloodHound-moduuli).
-Molemmat kaatuivat samaan seinään. Avaan sen tässä palasina, koska syy oli opettavainen.
+Molemmat kaatuivat samaan seinään.
 
 **Miten dataa ylipäätään kerätään?** Kerääjä kysyy domain controllerilta kaikki käyttäjät, ryhmät
-ja suhteet kyselykielellä nimeltä **LDAP**. Ajattele sitä AD:n "puhelinluettelon hakukielenä" –
+ja suhteet kyselykielellä nimeltä **LDAP**. Ajatellaan sitä AD:n "puhelinluettelon hakukielenä" –
 sama asia, jolla listasin ryhmät jo edellisessä vaiheessa (`nxc ldap --groups`). LDAP kulkee
 porteissa 389 ja 636, jotka näkyivät myös nmap-skannauksessa.
 
-**Miksi se ei onnistunut?** DC01:llä on päällä **LDAP signing pakotettuna**. Se tarkoittaa, että
+**Miksi se ei onnistunut?** DC01:llä on päällä **LDAP signing**. Se tarkoittaa, että
 jokainen LDAP-viesti pitää *sinetöidä*: vastaanottaja voi varmistaa, että viesti tuli oikealta
-lähettäjältä eikä sitä ole peukaloitu matkalla. Ilman sinettiä DC kieltäytyy vastaamasta. Tämä on
-turvaominaisuus, eli *hyvä* asia.
+lähettäjältä eikä sitä ole peukaloitu matkalla. Ilman sinettiä DC kieltäytyy vastaamasta. 
 
 Sinetin voi saada kuntoon kahdella tavalla, ja juuri tähän ero kiteytyy:
 
@@ -46,31 +45,20 @@ Sinetin voi saada kuntoon kahdella tavalla, ja juuri tähän ero kiteytyy:
   sisäänrakennetulla Kerberos/NTLM-koneistolla.
 
 Linux-kerääjät on ohjelmoitu niin, että heti kun signing on pakotettu, ne yrittävät vain
-LDAPS-tietä (636). Koska varmennetta ei ollut, yhteys katkesi heti kättelyssä:
+LDAPS-tietä (636). Koska varmennetta ei ollut, yhteys katkesi heti saman tien:
 
 ```
 BloodHound collection failed: LDAPSocketOpenError - socket ssl wrapping error: Connection reset by peer
 ```
 
-**Miten tämän tein labrassa.** SharpHound on tarkoitettu ajettavaksi domainiin liitetyltä
-Windows-koneelta, ja se pyörii jo tavallisen domain-käyttäjän oikeuksilla – Windows hoitaa
-sinetöinnin sealingilla portissa 389 automaattisesti, joten LDAPS-varmennetta ei tarvita. Koska en
-jaksanut taistella Linux-kerääjien ja LDAP signingin kanssa loputtomiin ja **CLIENT01 on oma
-koneeni**, oikaisin: kirjauduin siihen suoraan `JUHALAB\Administrator`-tunnuksella ja ajoin
-SharpHoundin sieltä saadakseni datan analysoitavaksi.
+**Ratkaisu**  **ajetaan SharpHound suoraan domainiin
+liitetyltä Windows-koneelta** (CLIENT01). Windows sinetöi viestit sealingilla portissa 389 eikä
+tarvitse varmennetta lainkaan, joten keruu onnistuu ongelmitta. Kirjauduin CLIENT01:lle
+`JUHALAB\Administrator`-tunnuksella (admin-oikeudet tarvittiin seuraavassa kohdassa Defenderin takia).
 
-Rehellisyyden nimissä kannattaa huomata, ettei tämä ole se, miten oikea hyökkääjä pääsisi datan
-luokse. Hän ei voi vain kävellä työasemalle, kirjautua adminina ja sammuttaa virustorjuntaa – hänen
-pitäisi ensin *murtaa* jokin domain-kone, ajaa SharpHound varastamansa tavallisen käyttäjän
-oikeuksilla ja *kiertää* Defender (ks. seuraava kohta). Yksityiskohta kertoo paljon: admin-oikeudet
-eivät olleet SharpHoundia varten lainkaan – se olisi pyörinyt peruskäyttäjälläkin – vaan ainoastaan
-Defenderin kytkemistä varten. Juuri se epärealistinen osa (admin + suoja pois) oli puhdas
-labra-oikotie. Otin sen tietoisesti, koska tässä dokumentissa kiinnostava osa on **hyökkäyspolkujen
-analyysi**, ei se miten zip-tiedosto syntyi.
-
-Lyhyesti: **DC vaatii sinetöidyn LDAP-yhteyden, enkä saanut Linux-kerääjiä läpi (ne osasivat vain
-varmennetta vaativan LDAPS:n, jota labrassa ei ollut). Oikaisin ja keräsin datan omalta
-Windows-clientiltäni SharpHoundilla – kätevää labrassa, mutta ei realistinen hyökkääjän reitti.**
+Lyhyesti: **DC vaatii sinetöidyn LDAP-yhteyden. Linux-työkalut osasivat sinetöidä vain varmenteella
+(LDAPS), jota labrassa ei ollut, joten ne kaatuivat – Windows-kone osaa sinetöidä ilman varmennetta,
+joten keruu onnistui sieltä.**
 
 ## 2. Defender esti SharpHoundin – ja se oli hyvä merkki
 
@@ -119,7 +107,7 @@ Keruu valmistui sekunneissa (`Enumeration finished`, 338 objektia) ja tuotti
 
 Siirsin zipin Kalille käyttäen **IT-Sharea** – samaa jaettua kansiota, jonka tein
 [vaiheessa 10](10-shared-folder-drive-map.md). Kopioin zipin CLIENT01:ltä jakoon, ja hain sen
-Kalille euotilan oikeuksilla (joilla on jakoon READ):
+Kalille euotilan oikeuksilla.
 
 ```bash
 nxc smb 10.0.2.10 -u euotila -p 'Welcome2026!' --share IT-Share --get-file 20261126125100_BloodHound.zip ./20261126125100_BloodHound.zip
@@ -158,9 +146,7 @@ Ajoin valmiin kyselyn **Find all Domain Admins**:
 ![Domain Admins -jäsenet](../screenshots/72-bloodhound-domain-admins.png)
 
 Ainoa Domain Admin on sisäänrakennettu **Administrator**. Molemmat nodet on merkitty timanttikuvakkeella
-= BloodHound pitää niitä **Tier Zero / high value** -kohteina (ympäristön arvokkaimmat tilit). Pieni
-ja selkeä tilanne – juuri niin kuin pitää.
-
+= BloodHound pitää niitä **Tier Zero / high value** -kohteina (ympäristön arvokkaimmat tilit). 
 ### Pääseekö euotila adminiksi?
 
 Merkitsin euotilan **Owned**-tilaan (= jalansija, jonka olen jo murtanut) ja etsin **Pathfinding**-
@@ -168,10 +154,9 @@ toiminnolla lyhimmän polun euotilasta Domain Adminsiin. Tulos:
 
 > **Path not found** – euotilalla ei ole hyökkäyspolkua Domain Adminiin.
 
-Tämä on hyvä tulos puolustuksen kannalta: tavallisella käyttäjällä ei ole piilotettua
+Tämä on hyvä tulos puolustuksen kannalta. Tavallisella käyttäjällä ei ole piilotettua
 eskalaatioreittiä ylöspäin. Oikeudet on annettu ryhmien kautta ilman ylimääräisiä delegaatioita,
-eikä mikään mutka vie peruskäyttäjästä adminiksi. "Ei polkua" on yhtä arvokas löydös kuin polun
-löytäminen – se vahvistaa, että least privilege toimii.
+eikä mikään mutka vie peruskäyttäjästä adminiksi.
 
 ### Missä Domain Admin on kirjautuneena?
 
@@ -180,47 +165,23 @@ on kirjautuneena:
 
 ![Administratorin sessiot](../screenshots/73-bloodhound-admin-sessions.png)
 
-Domain Admin on kirjautuneena **sekä DC01:lle että CLIENT01:lle** (`HasSession`-reunat). "Sessio"
-tarkoittaa, että tili on sillä hetkellä kirjautuneena koneelle – ja tässä on se, mikä tekee
-työaseman (CLIENT01) sessiosta vaarallisen:
+Domain Admin on kirjautuneena **sekä DC01:lle että CLIENT01:lle** (`HasSession`-reunat). Työaseman
+(CLIENT01) sessio on riski, ja tässä on miksi:
 
-- Kun käyttäjä kirjautuu Windowsiin, kone pitää hänen tunnuksiaan **muistissa** koko istunnon ajan,
-  jottei salasanaa tarvitse näppäillä joka välissä. Niitä säilyttää yksi prosessi nimeltä **LSASS**
-  – koneen "tunnusten säilö" ajon aikana.
-- Jos hyökkääjä saa **paikalliset admin-oikeudet** koneeseen, hän voi lukea LSASS:n muistin (tähän
-  on valmiit työkalut, kuuluisin on Mimikatz) ja poimia sieltä sillä hetkellä kirjautuneina olevien
-  käyttäjien salasanatiivisteet ja **Kerberos-tiketit**. Kerberos-tiketti on kuin festariranneke:
-  todiste jo tehdystä tunnistautumisesta, jolla pääsee palveluihin ilman salasanaa. Varastetulla
-  tiketillä hyökkääjä voi **esiintyä sinä** tietämättä salasanaasi lainkaan.
+1. Hyökkääjällä on euotilan creds – tavallinen käyttäjä, ei suoraa reittiä adminiksi (näimme: ei polkua)
+2. BloodHound paljastaa, että **Domain Admin on kirjautuneena työasemalle**
+3. Jos hyökkääjä saa paikallisen adminin CLIENT01:llä (jonkin toisen heikkouden kautta), hän voi
+   lukea koneen muistista (LSASS) siellä olevan Administratorin tunnukset tai Kerberos-tiketin
+4. → varastettu Domain Admin → **koko domain on menetetty**
 
-Ketju kokonaisuudessaan:
+Juuri tällaisia epäsuoria oikoteitä BloodHound on tehty löytämään. Luin tämän heikkouden itse
+asiassa itse, kun kirjauduin Administratorina CLIENT01:lle ajaakseni SharpHoundin – mikä on
+realistinen esimerkki siitä, miten Domain Admin -sessio päätyy työasemalle oikeassakin ympäristössä.
 
-1. Hyökkääjällä on euotilan tunnus – tavallinen käyttäjä, **ei suoraa reittiä adminiksi** (näimme:
-   path not found).
-2. BloodHound paljastaa, että **Domain Admin on kirjautuneena työasemalle** – eli DA:n tunnus on
-   juuri nyt CLIENT01:n LSASS-muistissa.
-3. Jos hyökkääjä saa paikallisen adminin tuohon **yhteen** työasemaan (jonkin toisen heikkouden
-   kautta), hän lukee LSASS:n…
-4. …ja poimii sieltä **Domain Adminin** tunnuksen. DA = koko domainin pääkäyttäjä → **koko domain on
-   menetetty.**
-
-Ydin: tavallisen työaseman murron **ei pitäisi koskaan** johtaa koko domainin menetykseen. Se johtaa
-siihen vain siksi, että arvokas tili (DA) oli kirjautuneena halpaan koneeseen ja jätti tunnuksensa
-sen muistiin. Juuri tällaisia epäsuoria oikoteitä BloodHound on tehty löytämään.
-
-Rehellinen lisähuomio: tämä DA-sessio CLIENT01:llä syntyi siksi, että kirjauduin itse Administratorina
-työasemalle ajaakseni SharpHoundin (sama labra-oikotie kuin kohdassa 1). Se on silti osuva esimerkki
-siitä, miten DA-sessio päätyy työasemalle oikeassakin ympäristössä: arki ajaa ihmiset kirjautumaan
-admin-tunnuksella vääriin paikkoihin.
-
-**Korjaus – tieraus (Tier 0).** Ideana on jakaa koneet ja tilit tasoihin arvon mukaan: Tier 0 =
-domain controllerit ja Domain Admin -tilit (kruununjalokivet), Tier 2 = tavalliset työasemat (helpoin
-murtaa). Arvokasta tiliä ei päästetä laskeutumaan halvalle koneelle: **Domain Admin -tilejä
-käytetään vain domain controllereilla, ei koskaan työasemilla.** Näin yhden työaseman murto ei enää
-vuoda DA:n tunnuksia. Kun DA-oikeuksia on pakko käyttää, se tehdään erilliseltä, vain hallintaan
-varatulta koneelta (PAW = Privileged Access Workstation), jolla ei lueta sähköpostia eikä selata
-nettiä. Käytännössä ylläpitäjällä on kaksi tiliä: rajattu arkitili ja erillinen DA-tili pelkkään
-hallintaan.
+**Korjaus (tieraus, Tier 0):** Domain Admin -tilejä ei saa koskaan käyttää työasemilla tai
+tavallisilla palvelimilla. Niillä kirjaudutaan vain domain controllereille / Tier 0 -järjestelmiin,
+ideaalisti erillisiltä hallintakoneilta (PAW = Privileged Access Workstation). Päivittäiseen
+työhön käytetään erillistä, oikeuksiltaan rajattua tiliä.
 
 ## Mitä tämä tarkoittaa puolustajalle
 
@@ -230,9 +191,9 @@ hallintaan.
 | Defender nappasi SharpHoundin **muistista** (AMSI), vaikka kansio oli poikkeuksena | Reaaliaikainen suoja tuo oikeaa arvoa – valmiit työkalut eivät mene läpi sellaisenaan |
 | Vain yksi Domain Admin (Administrator), merkitty Tier Zeroksi | Admin-tilejä mahdollisimman vähän |
 | euotilalla **ei polkua** Domain Adminiin | Least privilege ja siistit delegaatiot; oikeudet ryhmien kautta |
-| Domain Admin kirjautuneena **työasemalle** (CLIENT01) | **Korjattu ([16](16-hardening.md)):** erillinen admin-tili työasemille, DA:n kirjautuminen työasemille estetty GPO:lla |
+| Domain Admin kirjautuneena **työasemalle** (CLIENT01) | **Korjattava:** Tier 0 -tilit vain DC:ille / PAW:lle, ei työasemille |
 
-## Mitä opin
+## Mitä haaviin jäi
 
 - BloodHound näyttää AD:n *suhteina ja polkuina*, ei pelkkänä listana. Se löytää oikoteitä, joita
   käsin ei huomaisi.
@@ -240,7 +201,7 @@ hallintaan.
   kerääjät eivät toimi ja data haetaan domain-koneelta SharpHoundilla. Este oli itse asiassa merkki
   oikeasta kovennuksesta.
 - Defenderin muistiskannaus (AMSI) estää valmiit hakkerointityökalut, vaikka tiedostolle tekisi
-  levypoikkeuksen. Puolustus tuo oikeaa arvoa.
+  levypoikkeuksen.
 - "Ei hyökkäyspolkua" on yhtä tärkeä löydös kuin polun löytäminen – se todistaa, että least
   privilege on kunnossa.
 - Domain Admin -sessio työasemalla on vakava riski: se muuttaa yhden koneen murron koko domainin

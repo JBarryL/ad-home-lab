@@ -108,7 +108,7 @@ Oikealla salasanalla kuusi vanhaa ohitettiin ja vain Aino luotiin:
 
 ![Uusi käyttäjä luotu](../screenshots/61-bulk-script-new-user.png)
 
-## Mitä opin
+## Opetusta
 
 - Skriptin pitää kestää uudelleenajo. Tarkista ensin, tee vasta sitten.
 - Tarkistus koko domainista, ei vain kohde-OU:sta, koska käyttäjiä siirtyy OU:sta toiseen.

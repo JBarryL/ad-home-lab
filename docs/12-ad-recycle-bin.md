@@ -80,7 +80,7 @@ Lopuksi poistin testiä varten lisätyn GRP-IT:n:
 Remove-ADGroupMember -Identity GRP-IT -Members vkoskinen -Confirm:$false
 ```
 
-## Mitä opin
+## Mitä en heitä roskiin
 
 - AD Recycle Bin on oletuksena pois päältä, eikä sitä saa pois, kun sen on kerran laittanut päälle.
 - Uudelleen luotu tili ei ole sama tili (uusi SID). Palautettu tili on, ja oikeudet ja ryhmät tulevat mukana.

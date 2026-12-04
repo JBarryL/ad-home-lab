@@ -103,7 +103,7 @@ Uudet käyttäjät ovat oikeissa osastoissa ja tilit päällä. Huomasin samalla
 euotilalta ja amakelalta puuttuu Department-tieto. Skripti tekee asiat joka kerta samalla tavalla,
 kun taas käsin jotain unohtuu helposti.
 
-## Mitä opin
+## Muistiin
 
 - Kuivaharjoitus kannattaa aina ennen kuin skripti muuttaa mitään.
 - Salasanoja ei kirjoiteta skripteihin.

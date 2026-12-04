@@ -13,8 +13,8 @@ löytyi kaksi korjattavaa asiaa. Tässä ne on korjattu ja testattu.
 ## 1. Kuvauskentät
 
 Description-kentän näkee jokainen domain-käyttäjä. Lähteneiden tileissä luki, miksi ja milloin ne
-suljettiin. Sitä tietoa hyökkääjä voi käyttää vaikkapa kalastelussa ("olin ennen Salesissa...").
-Tällainen tieto kuuluu HR-järjestelmään tai tikettiin, ei AD:hen.
+suljettiin. Sitä tietoa hyökkääjä voi käyttää vaikkapa tietojenkalastelussa.
+
 
 ```powershell
 Get-ADUser -Filter * -Properties Description | Where-Object Description | Select-Object SamAccountName, Description
@@ -101,7 +101,7 @@ CLIENT01:lle:
 
 Nyt DA ei pääse työasemalle eikä työaseman admin DC:lle.
 
-## Mitä opin
+## Jälkiviisautta
 
 - Hyökkääjän näkökulma kannattaa, koska molemmat löydökset olivat omia virheitäni, joita en olisi
   muuten huomannut.

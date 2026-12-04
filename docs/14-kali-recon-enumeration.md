@@ -199,7 +199,7 @@ asian:
 | Peruskäyttäjä ei päässyt ADMIN$/C$:ään | Oikeudet ryhmien kautta, ei ylimääräisiä admineja |
 | Kuvauskenttä vuoti offboarding-tiedon | **Korjattu ([16](16-hardening.md)):** kuvaukset tyhjennetty, offboarding-skripti ei enää kirjoita niitä |
 
-## Mitä opin
+## Havainnot
 
 - Domain controllerin tunnistaa auki olevista porteista (DNS, Kerberos, LDAP, SMB) sekunneissa.
   Portteja ei voi sulkea, joten suojaus on tunnuksissa ja asetuksissa.

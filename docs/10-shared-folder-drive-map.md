@@ -142,7 +142,7 @@ Kirjauduin `JUHALAB\amakela`.
 Testasin molemmat asiat, koska pelkkä aseman piilottaminen ei ole tietoturvaa. Kuka tahansa voi
 kirjoittaa osoitteen käsin. Vasta NTFS-oikeudet oikeasti estävät pääsyn.
 
-## Mitä opin
+## Arpia ja oivalluksia
 
 - Share- ja NTFS-oikeudet ovat eri kerroksia. Kun "käyttäjä ei pääse kansioon", molemmat pitää tarkistaa.
 - Oikeudet annetaan ryhmille, ei ihmisille. Osaston vaihto = ryhmän vaihto.
@@ -150,4 +150,3 @@ kirjoittaa osoitteen käsin. Vasta NTFS-oikeudet oikeasti estävät pääsyn.
 - `icacls` on nopea tapa nähdä, kenellä on pääsy kansioon.
 - GPO:n Preferences-puoli ja Item-level targeting: yksi GPO voi koskea koko OU:ta, mutta
   yksittäinen asetus vain tiettyä ryhmää.
-- Piilottaminen ei ole suojaamista. Pääsy pitää estää oikeuksilla.

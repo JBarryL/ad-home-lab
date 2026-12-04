@@ -111,7 +111,7 @@ Käänteinen haku toimii: osoitteesta saatiin nimi. "Server"-rivillä lukee DC01
 koska DC01 kysyy DNS:ää itseltään IPv6-osoitteesta `::1`, jolle ei ole PTR-tietuetta. Se ei
 ole virhe. CLIENT01:llä, jonka DNS on 10.0.2.10, Server-rivillä pitäisi näkyä dc01.juhalab.internal.
 
-## Mitä opin
+## Tuliaiset
 
 - Mikään ei ollut rikki, mutta nyt tiedän, mitä reittiä työaseman nimikyselyt kulkevat. Kun
   "netti ei toimi" tai kirjautuminen ei onnistu, DNS on yksi ensimmäisistä tarkistettavista asioista.
