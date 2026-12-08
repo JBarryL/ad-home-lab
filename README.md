@@ -6,7 +6,9 @@
 > with PowerShell scripts, and AD Recycle Bin. I also tested the lab from an attacker's perspective
 > with Kali Linux (recon, password spraying, NetExec), mapped attack paths with BloodHound/SharpHound,
 > and fixed the findings (admin tiering: separate workstation admin account, Domain Admins denied on
-> workstations via GPO; sensitive data removed from AD description fields).
+> workstations via GPO; sensitive data removed from AD description fields). On the defensive side I
+> added a honeypot account (honey account) with event-driven alerting to detect credential attacks
+> against the domain.
 > Every step is documented (in Finnish) with screenshots, including the problems I ran into and how I
 > solved them.
 
@@ -31,6 +33,8 @@ ylläpidossa tehdään oikeasti:
   etsintä footholdista. Löydös: Domain Admin kirjautuneena työasemalle (credential-theft-riski)
 - **Kovennus löydösten pohjalta**: tieraus (erillinen työaseman admin-tili, Domain Adminsin
   kirjautuminen työasemille estetty GPO:lla) ja offboarding-tietojen siivous kuvauskentistä
+- **Havainto (ansatili / honeypot)**: käyttämätön "palveluntili" ansana, auditointi päälle GPO:lla ja
+  tapahtumapohjainen hälytys, kun tiliä kosketaan. Testattu Kalilta.
 - **Vianetsintä**: mm. virtualisointiongelmat, DC:n kellon jättämä ja skriptien virhetilanteet.
   Kaikki on kirjattu [troubleshooting.md](docs/troubleshooting.md)-tiedostoon.
 
@@ -58,7 +62,7 @@ juhalab.internal
     ├── Groups           GRP-IT, GRP-Management, GRP-Workstation-Admins
     ├── Users
     │   ├── HR           4 käyttäjää (luotu skriptillä)
-    │   ├── IT           euotila (GRP-IT)
+    │   ├── IT           euotila (GRP-IT), svc_backup (ansatili)
     │   ├── Management   amakela (GRP-Management)
     │   └── Sales
     └── Disabled Users   3 lähtenyttä käyttäjää (offboarding)
@@ -71,6 +75,7 @@ juhalab.internal
 | GPO-User-DriveMap-IT | JuhaLab\Users | Verkkoasema I: vain GRP-IT:lle (Item-level targeting) |
 | GPO-Computer-WorkstationAdmins | JuhaLab\Computers | GRP-Workstation-Admins työasemien paikallisiksi admineiksi |
 | GPO-Computer-DenyTier0Logon | JuhaLab\Computers | Domain/Enterprise Admins ei saa kirjautua työasemille |
+| GPO-DC-AuditLogon | Domain Controllers | Kirjautumistapahtumat lokiin (Success + Failure) ansatilin havaitsemiseksi |
 
 ## Skriptit
 
@@ -78,6 +83,7 @@ juhalab.internal
 |---|---|
 | [New-BulkUsers.ps1](scripts/New-BulkUsers.ps1) | Luo käyttäjät [CSV:stä](scripts/users.csv) oikeisiin OU:ihin. Ohittaa jo olemassa olevat, joten sen voi ajaa uudelleen, kun CSV:hen tulee uusia rivejä. |
 | [Disable-LeaverAccount.ps1](scripts/Disable-LeaverAccount.ps1) | Offboarding yhdellä komennolla: disable, kuvauksen tyhjennys, poisto kaikista ryhmistä ja siirto Disabled Users -OU:hun. |
+| [Invoke-HoneyAlert.ps1](scripts/Invoke-HoneyAlert.ps1) | Task Schedulerin ajama hälytys: kirjoittaa lokiriviin jokaisen ansatiliin (`svc_backup`) kohdistuneen kirjautumisyrityksen lähde-IP:n kera. Muistaa käsitellyt tapahtumat, ettei sama hälytys toistu. |
 
 ## Dokumentaatio
 
@@ -97,6 +103,7 @@ juhalab.internal
 14. [Hyökkääjän näkökulma: recon ja enumerointi Kalilta](docs/14-kali-recon-enumeration.md)
 15. [Hyökkäyspolut BloodHoundilla](docs/15-bloodhound-attack-paths.md)
 16. [Kovennus: löydösten korjaus](docs/16-hardening.md)
+17. [Ansatili (honey account)](docs/17-honey-account.md)
 
 Ongelmat ja niiden ratkaisut: [troubleshooting.md](docs/troubleshooting.md)
 
